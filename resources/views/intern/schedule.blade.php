@@ -1,7 +1,7 @@
 @extends('intern.layouts.app')
 
-@section('title', 'Jadwal Absensi | Attendance Magangers')
-@section('page_heading', 'Jadwal Absensi')
+@section('title', 'Jadwal Presensi | Attendance Magangers')
+@section('page_heading', 'Jadwal Presensi')
 @section('page_description', 'Jadwal dan presensi untuk hari ini, ' . now()->locale('id')->translatedFormat('l, d F Y') . '.')
 
 @section('content')
@@ -70,7 +70,7 @@
         @if ($schedule)
             <header class="schedule-card-head">
                 <span class="schedule-active"><span class="schedule-dot"></span>Jadwal aktif hari ini</span>
-                <h2>{{ $schedule->schedule_name ?? 'Jadwal Absensi' }}</h2>
+                <h2>{{ $schedule->schedule_name ?? 'Jadwal Presensi' }}</h2>
                 <p class="schedule-date">{{ $schedule->schedule_date->locale('id')->translatedFormat('l, d F Y') }}</p>
             </header>
 
@@ -80,20 +80,24 @@
                     <div class="schedule-time"><small>Jam pulang</small><strong>{{ substr((string) $schedule->end_time, 0, 5) }}</strong><span>WIB</span></div>
                 </div>
                 <div class="schedule-details">
-                    <div class="schedule-detail">Toleransi keterlambatan<strong>{{ $schedule->late_tolerance }} menit</strong></div>
                     <div class="schedule-detail">Radius presensi<strong>{{ $schedule->allowed_radius }} meter</strong></div>
                 </div>
 
                 <hr class="schedule-divider">
 
-                @if (!$attendance)
-                    <div class="attendance-state"><span class="state-icon">!</span><div><strong>Belum melakukan check-in</strong><p>Aktifkan GPS dan pastikan kamu berada dalam radius lokasi magang sebelum presensi.</p></div></div>
-                    <form id="checkInForm" action="{{ route('intern.attendance.checkin') }}" method="POST">@csrf<input type="hidden" name="latitude"><input type="hidden" name="longitude"><input type="hidden" name="accuracy"><button type="button" class="attendance-button" onclick="getLocation('checkInForm')">Check-in sekarang</button></form>
-                @elseif (!$attendance->check_out_at)
-                    <div class="attendance-state success"><span class="state-icon">✓</span><div><strong>Check-in berhasil</strong><p>Kamu check-in pukul {{ $attendance->check_in_at->format('H:i:s') }} WIB. Lakukan check-out saat selesai bekerja.</p></div></div>
-                    <form id="checkOutForm" action="{{ route('intern.attendance.checkout') }}" method="POST">@csrf<input type="hidden" name="latitude"><input type="hidden" name="longitude"><input type="hidden" name="accuracy"><button type="button" class="attendance-button checkout" onclick="getLocation('checkOutForm')">Check-out sekarang</button></form>
+                @if ($attendance?->check_out_at)
+                    <div class="attendance-complete"><strong>Presensi hari ini sudah lengkap</strong><p>Presensi masuk: {{ $attendance->check_in_at->format('H:i:s') }} WIB<br>Presensi pulang: {{ $attendance->check_out_at->format('H:i:s') }} WIB</p></div>
+                @elseif ($isCheckoutTime && $attendance?->check_in_at)
+                    <div class="attendance-state success"><span class="state-icon">✓</span><div><strong>Presensi masuk tercatat</strong><p>Kamu masuk pukul {{ $attendance->check_in_at->format('H:i:s') }} WIB. Presensi pulang sudah tersedia.</p></div></div>
+                    <form id="checkOutForm" action="{{ route('intern.attendance.checkout') }}" method="POST">@csrf<input type="hidden" name="latitude"><input type="hidden" name="longitude"><input type="hidden" name="accuracy"><button type="button" class="attendance-button checkout" onclick="getLocation('checkOutForm')">Presensi pulang</button></form>
+                @elseif ($isCheckoutTime)
+                    <div class="attendance-state"><span class="state-icon">!</span><div><strong>Waktu presensi masuk sudah ditutup</strong><p>Presensi pulang tersedia setelah presensi masuk tercatat.</p></div></div>
+                @elseif ($attendance?->check_in_at)
+                    <div class="attendance-state success"><span class="state-icon">✓</span><div><strong>Presensi masuk tercatat</strong><p>Kamu masuk pukul {{ $attendance->check_in_at->format('H:i:s') }} WIB. Tombol presensi pulang aktif mulai pukul 15.00 WIB.</p></div></div>
+                    <button type="button" class="attendance-button" disabled>Presensi masuk sudah dilakukan</button>
                 @else
-                    <div class="attendance-complete"><strong>Presensi hari ini sudah lengkap</strong><p>Check-in: {{ $attendance->check_in_at->format('H:i:s') }} WIB<br>Check-out: {{ $attendance->check_out_at->format('H:i:s') }} WIB</p></div>
+                    <div class="attendance-state"><span class="state-icon">!</span><div><strong>Belum melakukan presensi masuk</strong><p>Aktifkan GPS dan pastikan kamu berada dalam radius lokasi magang.</p></div></div>
+                    <form id="checkInForm" action="{{ route('intern.attendance.checkin') }}" method="POST">@csrf<input type="hidden" name="latitude"><input type="hidden" name="longitude"><input type="hidden" name="accuracy"><button type="button" class="attendance-button" onclick="getLocation('checkInForm')">Presensi masuk</button></form>
                 @endif
                 <p id="gpsMessage" class="gps-message" aria-live="polite"></p>
             </div>
@@ -101,7 +105,7 @@
             <div class="schedule-empty">
                 <div class="schedule-empty-icon" aria-hidden="true">◷</div>
                 <h2>Belum ada jadwal aktif</h2>
-                <p>Jadwal absensi untuk hari ini belum tersedia. Silakan cek kembali nanti.</p>
+                <p>Jadwal presensi untuk hari ini belum tersedia. Silakan cek kembali nanti.</p>
             </div>
         @endif
     </section>
@@ -139,5 +143,7 @@ function getLocation(formId) {
         button.disabled = false;
     }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
 }
+const attendanceCutoff = {{ now()->copy()->setTime(15, 0)->timestamp * 1000 }};
+if (Date.now() < attendanceCutoff) setTimeout(() => location.reload(), attendanceCutoff - Date.now() + 250);
 </script>
 @endpush
