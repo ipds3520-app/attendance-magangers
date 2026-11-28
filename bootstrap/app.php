@@ -4,6 +4,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -17,6 +18,24 @@ return Application::configure(basePath: dirname(__DIR__))
 
             if ($request->is('intern/*')) {
                 return route('intern.login');
+            }
+
+            if ($request->is('admin/*')) {
+                return route('intern.login');
+            }
+
+            return '/';
+
+        });
+
+        $middleware->redirectUsersTo(function (Request $request) {
+
+            if (Auth::guard('intern')->check()) {
+                return route('intern.dashboard');
+            }
+
+            if (Auth::guard('web')->check()) {
+                return route('admin.dashboard');
             }
 
             return '/';
