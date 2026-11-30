@@ -74,7 +74,7 @@ class InternAuthController extends Controller
                 ->withErrors(['email' => $message]);
         }
 
-        // Ambil jadwal absensi hari ini
+        // Ambil jadwal presensi hari ini
         $schedule = $this->getTodaySchedule();
 
         // Siapkan variabel attendance
@@ -111,6 +111,7 @@ class InternAuthController extends Controller
             ->with('schedule')
             ->orderByDesc('check_in_at')
             ->first();
+        $isCheckoutTime = now()->format('H:i') >= '15:00';
 
         // Kirim data ke dashboard
         return view('intern.dashboard', compact(
@@ -121,7 +122,8 @@ class InternAuthController extends Controller
             'daysRemaining',
             'onTimeAttendance',
             'lateAttendance',
-            'latestAttendance'
+            'latestAttendance',
+            'isCheckoutTime'
         ));
     }
 
@@ -139,6 +141,20 @@ class InternAuthController extends Controller
         $lateAttendance = (clone $attendanceQuery)
             ->where('status', 'late')
             ->count();
+        $onTimeDeparture = (clone $attendanceQuery)
+            ->whereNotNull('check_out_at')
+            ->get(['check_out_at'])
+            ->filter(fn (Attendance $attendance): bool =>
+                $attendance->check_out_at->format('H:i') >= '15:00'
+            )
+            ->count();
+        $approvedLeaveRequests = AttendanceRequest::where(
+            'internship_applicant_id',
+            $intern->applicant_id
+        )
+            ->where('status', 'approved')
+            ->orderByDesc('start_date')
+            ->get();
 
         $attendances = $attendanceQuery
             ->orderByDesc('check_in_at')
@@ -149,7 +165,9 @@ class InternAuthController extends Controller
             'attendances',
             'totalAttendance',
             'onTimeAttendance',
-            'lateAttendance'
+            'lateAttendance',
+            'onTimeDeparture',
+            'approvedLeaveRequests'
         ));
     }
 
@@ -177,7 +195,9 @@ class InternAuthController extends Controller
                 ->first()
             : null;
 
-        return view('intern.schedule', compact('intern', 'schedule', 'attendance'));
+        $isCheckoutTime = now()->format('H:i') >= '15:00';
+
+        return view('intern.schedule', compact('intern', 'schedule', 'attendance', 'isCheckoutTime'));
     }
 
     // Menampilkan profil dan informasi program peserta
@@ -300,6 +320,10 @@ class InternAuthController extends Controller
                 ->withErrors(['email' => $message]);
         }
 
+        if (now()->format('H:i') >= '15:00') {
+            return back()->with('error', 'Waktu presensi masuk sudah ditutup.');
+        }
+
         // Validasi koordinat GPS
         $validated = $request->validate([
             'latitude' => ['required', 'numeric', 'between:-90,90'],
@@ -311,7 +335,7 @@ class InternAuthController extends Controller
         $schedule = $this->getTodaySchedule();
 
         if (!$schedule) {
-            return back()->with('error', 'Jadwal absensi tidak tersedia.');
+            return back()->with('error', 'Jadwal presensi tidak tersedia.');
         }
 
         // Hitung jarak peserta dengan kantor
@@ -340,14 +364,14 @@ class InternAuthController extends Controller
             ->first();
 
         if ($existingAttendance) {
-            return back()->with('error', 'Kamu sudah melakukan check-in.');
+            return back()->with('error', 'Kamu sudah melakukan presensi masuk hari ini.');
         }
 
     // Tentukan status kehadiran
         $deadline = \Illuminate\Support\Carbon::parse(
             $schedule->schedule_date->toDateString()
             . ' ' . $schedule->start_time
-        )->addMinutes($schedule->late_tolerance);
+        );
 
         $status = now()->greaterThan($deadline)
             ? 'late'
@@ -366,7 +390,7 @@ class InternAuthController extends Controller
 
         return back()->with(
             'success',
-            'Check-in berhasil! Status kehadiran: ' . $status
+            'Presensi masuk berhasil! Status: ' . ($status === 'late' ? 'terlambat.' : 'datang tepat waktu.')
         );
     }
 
@@ -385,6 +409,10 @@ class InternAuthController extends Controller
                 ->withErrors(['email' => $message]);
         }
 
+        if (now()->format('H:i') < '15:00') {
+            return back()->with('error', 'Presensi pulang baru dapat dilakukan mulai pukul 15.00 WIB.');
+        }
+
         // Validasi koordinat GPS
         $validated = $request->validate([
             'latitude' => ['required', 'numeric', 'between:-90,90'],
@@ -398,7 +426,7 @@ class InternAuthController extends Controller
         if (!$schedule) {
             return back()->with(
                 'error',
-                'Jadwal absensi tidak tersedia.'
+                'Jadwal presensi tidak tersedia.'
             );
         }
 
@@ -413,7 +441,7 @@ class InternAuthController extends Controller
         if (!$attendance || !$attendance->check_in_at) {
             return back()->with(
                 'error',
-                'Kamu belum melakukan check-in.'
+                'Kamu belum melakukan presensi masuk.'
             );
         }
 
@@ -421,7 +449,7 @@ class InternAuthController extends Controller
         if ($attendance->check_out_at) {
             return back()->with(
                 'error',
-                'Kamu sudah melakukan check-out.'
+                'Kamu sudah melakukan presensi pulang.'
             );
         }
 
@@ -452,7 +480,7 @@ class InternAuthController extends Controller
 
         return back()->with(
             'success',
-            'Check-out berhasil! Sampai jumpa besok.'
+            'Presensi pulang berhasil! Sampai jumpa besok.'
         );
     }
 
