@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Attendance;
+use App\Models\AttendanceRequest;
 use App\Models\AttendanceSchedule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -74,12 +75,7 @@ class InternAuthController extends Controller
         }
 
         // Ambil jadwal absensi hari ini
-        $schedule = AttendanceSchedule::whereDate(
-            'schedule_date',
-            today()
-        )
-            ->where('is_active', true)
-            ->first();
+        $schedule = $this->getTodaySchedule();
 
         // Siapkan variabel attendance
         $attendance = null;
@@ -94,12 +90,199 @@ class InternAuthController extends Controller
                 ->first();
         }
 
+        $intern->loadMissing('applicant.internshipRequest');
+        $internshipRequest = $intern->applicant?->internshipRequest;
+        $daysRemaining = $internshipRequest?->end_date
+            ? max(0, (int) today()->diffInDays($internshipRequest->end_date, false))
+            : null;
+
+        $attendanceHistoryQuery = Attendance::where(
+            'internship_applicant_id',
+            $intern->applicant_id
+        );
+
+        $onTimeAttendance = (clone $attendanceHistoryQuery)
+            ->where('status', 'present')
+            ->count();
+        $lateAttendance = (clone $attendanceHistoryQuery)
+            ->where('status', 'late')
+            ->count();
+        $latestAttendance = (clone $attendanceHistoryQuery)
+            ->with('schedule')
+            ->orderByDesc('check_in_at')
+            ->first();
+
         // Kirim data ke dashboard
         return view('intern.dashboard', compact(
             'intern',
             'schedule',
-            'attendance'
+            'attendance',
+            'internshipRequest',
+            'daysRemaining',
+            'onTimeAttendance',
+            'lateAttendance',
+            'latestAttendance'
         ));
+    }
+
+    // Menampilkan riwayat presensi peserta yang sedang login
+    public function attendanceHistory()
+    {
+        $intern = Auth::guard('intern')->user();
+        $attendanceQuery = Attendance::with('schedule')
+            ->where('internship_applicant_id', $intern->applicant_id);
+
+        $totalAttendance = (clone $attendanceQuery)->count();
+        $onTimeAttendance = (clone $attendanceQuery)
+            ->where('status', 'present')
+            ->count();
+        $lateAttendance = (clone $attendanceQuery)
+            ->where('status', 'late')
+            ->count();
+
+        $attendances = $attendanceQuery
+            ->orderByDesc('check_in_at')
+            ->paginate(10);
+
+        return view('intern.history', compact(
+            'intern',
+            'attendances',
+            'totalAttendance',
+            'onTimeAttendance',
+            'lateAttendance'
+        ));
+    }
+
+    // Menampilkan jadwal dan presensi hari ini
+    public function schedule(Request $request)
+    {
+        $intern = Auth::guard('intern')->user();
+        $message = $this->getEligibilityError($intern);
+
+        if ($message !== null) {
+            Auth::guard('intern')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return redirect()
+                ->route('intern.login')
+                ->withErrors(['email' => $message]);
+        }
+
+        $schedule = $this->getTodaySchedule();
+
+        $attendance = $schedule
+            ? Attendance::where('internship_applicant_id', $intern->applicant_id)
+                ->where('schedule_id', $schedule->id)
+                ->first()
+            : null;
+
+        return view('intern.schedule', compact('intern', 'schedule', 'attendance'));
+    }
+
+    // Menampilkan profil dan informasi program peserta
+    public function profile(Request $request)
+    {
+        $intern = Auth::guard('intern')->user();
+        $message = $this->getEligibilityError($intern);
+
+        if ($message !== null) {
+            Auth::guard('intern')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return redirect()
+                ->route('intern.login')
+                ->withErrors(['email' => $message]);
+        }
+
+        $intern->loadMissing('applicant.internshipRequest');
+        $internshipRequest = $intern->applicant?->internshipRequest;
+
+        return view('intern.profile', compact('intern', 'internshipRequest'));
+    }
+
+    // Menampilkan form pengajuan izin dan daftar pengajuan peserta
+    public function leaveRequests(Request $request)
+    {
+        $intern = Auth::guard('intern')->user();
+        $message = $this->getEligibilityError($intern);
+
+        if ($message !== null) {
+            Auth::guard('intern')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return redirect()
+                ->route('intern.login')
+                ->withErrors(['email' => $message]);
+        }
+
+        $requests = AttendanceRequest::where('internship_applicant_id', $intern->applicant_id)
+            ->orderByDesc('created_at')
+            ->paginate(8);
+        $internshipEndDate = $intern->applicant?->internshipRequest?->end_date?->toDateString();
+
+        return view('intern.leave', compact('intern', 'requests', 'internshipEndDate'));
+    }
+
+    // Menyimpan pengajuan izin peserta
+    public function submitLeaveRequest(Request $request)
+    {
+        $intern = Auth::guard('intern')->user();
+        $message = $this->getEligibilityError($intern);
+
+        if ($message !== null) {
+            Auth::guard('intern')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return redirect()
+                ->route('intern.login')
+                ->withErrors(['email' => $message]);
+        }
+
+        $validated = $request->validate([
+            'request_type' => ['required', 'in:permission,sick'],
+            'start_date' => ['required', 'date', 'after_or_equal:today'],
+            'end_date' => ['required', 'date', 'after_or_equal:start_date'],
+            'reason' => ['required', 'string', 'max:2000'],
+        ]);
+
+        $internshipEndDate = $intern->applicant?->internshipRequest?->end_date?->toDateString();
+        if ($internshipEndDate && $validated['end_date'] > $internshipEndDate) {
+            return back()
+                ->withErrors(['end_date' => 'Tanggal izin tidak boleh melewati tanggal selesai program magangmu.'])
+                ->withInput();
+        }
+
+        $overlappingRequestExists = AttendanceRequest::where(
+            'internship_applicant_id',
+            $intern->applicant_id
+        )
+            ->whereIn('status', ['pending', 'approved'])
+            ->whereDate('start_date', '<=', $validated['end_date'])
+            ->whereDate('end_date', '>=', $validated['start_date'])
+            ->exists();
+
+        if ($overlappingRequestExists) {
+            return back()
+                ->withErrors(['start_date' => 'Sudah ada pengajuan izin yang menunggu atau disetujui pada rentang tanggal tersebut.'])
+                ->withInput();
+        }
+
+        AttendanceRequest::create([
+            'internship_applicant_id' => $intern->applicant_id,
+            'request_type' => $validated['request_type'],
+            'start_date' => $validated['start_date'],
+            'end_date' => $validated['end_date'],
+            'reason' => trim($validated['reason']),
+            'status' => 'pending',
+        ]);
+
+        return redirect()
+            ->route('intern.leave')
+            ->with('success', 'Pengajuan berhasil dikirim dan menunggu ditinjau admin.');
     }
 
 
@@ -125,12 +308,7 @@ class InternAuthController extends Controller
         ]);
 
         // Ambil jadwal aktif hari ini
-        $schedule = AttendanceSchedule::whereDate(
-            'schedule_date',
-            today()
-        )
-            ->where('is_active', true)
-            ->first();
+        $schedule = $this->getTodaySchedule();
 
         if (!$schedule) {
             return back()->with('error', 'Jadwal absensi tidak tersedia.');
@@ -215,12 +393,7 @@ class InternAuthController extends Controller
         ]);
 
         // Ambil jadwal aktif hari ini
-        $schedule = AttendanceSchedule::whereDate(
-            'schedule_date',
-            today()
-        )
-            ->where('is_active', true)
-            ->first();
+        $schedule = $this->getTodaySchedule();
 
         if (!$schedule) {
             return back()->with(
@@ -313,16 +486,55 @@ class InternAuthController extends Controller
 
         $today = now()->toDateString();
 
-        if ($today < $startDate) {
-            return 'Masa magang kamu belum dimulai.';
-        }
-
         if ($today > $endDate) {
             return 'Masa magang kamu sudah berakhir.';
         }
 
         // Peserta memenuhi seluruh persyaratan
         return null;
+    }
+
+    /**
+     * Ambil jadwal hari ini atau buat dari pola hari yang sama pada minggu
+     * sebelumnya. Jadwal eksplisit yang dinonaktifkan tetap tidak digunakan.
+     */
+    private function getTodaySchedule(): ?AttendanceSchedule
+    {
+        $date = today();
+        $todaySchedule = AttendanceSchedule::whereDate('schedule_date', $date)
+            ->first();
+
+        if ($todaySchedule) {
+            return $todaySchedule->is_active ? $todaySchedule : null;
+        }
+
+        $templates = AttendanceSchedule::where('is_active', true)
+            ->whereDate('schedule_date', '<', $date)
+            ->orderByDesc('schedule_date')
+            ->get();
+
+        // Pertahankan pola hari yang sama bila tersedia. Jika magang aktif
+        // dimulai sebelum hari tersebut pernah dijadwalkan, gunakan
+        // konfigurasi jadwal aktif terbaru sebagai pola awal.
+        $template = $templates->first(fn (AttendanceSchedule $schedule): bool =>
+            $schedule->schedule_date->dayOfWeek === $date->dayOfWeek
+        ) ?? $templates->first();
+
+        if (!$template) {
+            return null;
+        }
+
+        return AttendanceSchedule::create([
+            'schedule_name' => $template->schedule_name,
+            'schedule_date' => $date->toDateString(),
+            'start_time' => $template->start_time,
+            'end_time' => $template->end_time,
+            'late_tolerance' => $template->late_tolerance,
+            'office_latitude' => $template->office_latitude,
+            'office_longitude' => $template->office_longitude,
+            'allowed_radius' => $template->allowed_radius,
+            'is_active' => true,
+        ]);
     }
 
     // Menghitung jarak antara lokasi peserta dan kantor
