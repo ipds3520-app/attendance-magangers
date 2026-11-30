@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Attendance;
 use App\Models\AttendanceCorrection;
 use App\Models\AttendanceRequest;
-use App\Models\UserIntern;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\Request;
@@ -30,12 +29,6 @@ class AdminDashboardController extends Controller
                 'ir.end_date',
             ])
             ->selectRaw('COUNT(*) OVER() AS active_count')
-            ->orderBy('ui.name')
-            ->limit(8)
-            ->get();
-        $activeInternCount = (int) ($activeInterns->first()?->active_count ?? 0);
-
-        $pendingCounts = DB::query()
             ->selectSub(
                 DB::table('attendance_requests')->where('status', 'pending')->selectRaw('COUNT(*)'),
                 'pending_request_count'
@@ -44,9 +37,22 @@ class AdminDashboardController extends Controller
                 DB::table('attendance_corrections')->where('status', 'pending')->selectRaw('COUNT(*)'),
                 'pending_correction_count'
             )
-            ->first();
-        $pendingRequestCount = (int) $pendingCounts->pending_request_count;
-        $pendingCorrectionCount = (int) $pendingCounts->pending_correction_count;
+            ->orderBy('ui.name')
+            ->limit(8)
+            ->get();
+        $activeInternCount = (int) ($activeInterns->first()?->active_count ?? 0);
+
+        if ($activeInterns->isNotEmpty()) {
+            $pendingRequestCount = (int) $activeInterns->first()->pending_request_count;
+            $pendingCorrectionCount = (int) $activeInterns->first()->pending_correction_count;
+        } else {
+            $pendingCounts = DB::query()
+                ->selectSub(DB::table('attendance_requests')->where('status', 'pending')->selectRaw('COUNT(*)'), 'pending_request_count')
+                ->selectSub(DB::table('attendance_corrections')->where('status', 'pending')->selectRaw('COUNT(*)'), 'pending_correction_count')
+                ->first();
+            $pendingRequestCount = (int) $pendingCounts->pending_request_count;
+            $pendingCorrectionCount = (int) $pendingCounts->pending_correction_count;
+        }
 
         $pendingCorrections = DB::table('attendance_corrections as ac')
             ->join('attendances as a', 'a.id', '=', 'ac.attendance_id')
@@ -82,16 +88,23 @@ class AdminDashboardController extends Controller
             'q' => ['nullable', 'string', 'max:100'],
         ]);
         $search = trim($filters['q'] ?? '');
-        $activeInterns = $this->activeInternsQuery(today()->toDateString())
-            ->with('applicant.internshipRequest')
-            ->when($search !== '', function (Builder $query) use ($search): void {
+        $activeInterns = DB::table('users_intern as ui')
+            ->join('internship_applicants as ia', 'ia.id', '=', 'ui.applicant_id')
+            ->join('internship_requests as ir', 'ir.id', '=', 'ia.internship_request_id')
+            ->where('ir.status', 'approved')
+            ->where('ir.end_date', '>=', today()->toDateString())
+            ->select([
+                'ui.name', 'ui.email', 'ir.title as program_title',
+                'ir.start_date as program_start_date', 'ir.end_date as program_end_date',
+            ])
+            ->when($search !== '', function (QueryBuilder $query) use ($search): void {
                 $term = '%'.mb_strtolower($search).'%';
-                $query->where(function (Builder $nestedQuery) use ($term): void {
-                    $nestedQuery->whereRaw('LOWER(name) LIKE ?', [$term])
-                        ->orWhereRaw('LOWER(email) LIKE ?', [$term]);
+                $query->where(function (QueryBuilder $nestedQuery) use ($term): void {
+                    $nestedQuery->whereRaw('LOWER(ui.name) LIKE ?', [$term])
+                        ->orWhereRaw('LOWER(ui.email) LIKE ?', [$term]);
                 });
             })
-            ->orderBy('name')
+            ->orderBy('ui.name')
             ->simplePaginate(15)
             ->withQueryString();
 
@@ -104,14 +117,22 @@ class AdminDashboardController extends Controller
             'status' => ['nullable', 'in:all,pending,processed'],
         ]);
         $statusFilter = $filters['status'] ?? 'pending';
-        $requestsQuery = AttendanceRequest::with('applicant.internAccount')
-            ->when($statusFilter === 'pending', fn (Builder $query) => $query->where('status', 'pending'))
-            ->when($statusFilter === 'processed', fn (Builder $query) => $query->whereIn('status', ['approved', 'rejected']))
-            ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
-            ->orderByDesc('created_at');
+        $requestsQuery = AttendanceRequest::query()
+            ->leftJoin('internship_applicants as ia', 'ia.id', '=', 'attendance_requests.internship_applicant_id')
+            ->leftJoin('users_intern as ui', 'ui.applicant_id', '=', 'ia.id')
+            ->select('attendance_requests.*', 'ui.name as intern_name', 'ui.email as intern_email')
+            ->selectSub(
+                AttendanceRequest::query()->where('status', 'pending')->selectRaw('COUNT(*)'),
+                'pending_request_count'
+            )
+            ->when($statusFilter === 'pending', fn (Builder $query) => $query->where('attendance_requests.status', 'pending'))
+            ->when($statusFilter === 'processed', fn (Builder $query) => $query->whereIn('attendance_requests.status', ['approved', 'rejected']))
+            ->orderByRaw("CASE WHEN attendance_requests.status = 'pending' THEN 0 ELSE 1 END")
+            ->orderByDesc('attendance_requests.created_at');
 
         $leaveRequests = $requestsQuery->simplePaginate(15)->withQueryString();
-        $pendingRequestCount = AttendanceRequest::where('status', 'pending')->count();
+        $pendingRequestCount = (int) ($leaveRequests->first()?->pending_request_count
+            ?? AttendanceRequest::where('status', 'pending')->count());
 
         return view('admin.leave-requests', compact(
             'leaveRequests',
@@ -329,14 +350,6 @@ class AdminDashboardController extends Controller
     public function reviewAttendanceCorrection(Request $request, AttendanceCorrection $attendanceCorrection)
     {
         return $this->saveReview($request, $attendanceCorrection, 'Koreksi presensi');
-    }
-
-    private function activeInternsQuery(string $date): Builder
-    {
-        return UserIntern::whereHas('applicant.internshipRequest', function (Builder $query) use ($date): void {
-            $query->where('status', 'approved')
-                ->whereDate('end_date', '>=', $date);
-        });
     }
 
     private function saveReview(Request $request, AttendanceRequest|AttendanceCorrection $item, string $label)

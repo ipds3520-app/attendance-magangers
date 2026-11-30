@@ -33,7 +33,7 @@
                     };
                 @endphp
                 <tr>
-                    <td><span class="person-name">{{ $leaveRequest->applicant?->internAccount?->name ?? 'Peserta magang' }}</span><span class="person-email">{{ $leaveRequest->applicant?->internAccount?->email ?? '—' }}</span></td>
+                    <td><span class="person-name">{{ $leaveRequest->intern_name ?? 'Peserta magang' }}</span><span class="person-email">{{ $leaveRequest->intern_email ?? '—' }}</span></td>
                     <td>{{ $typeLabel }}</td>
                     <td class="period">{{ $leaveRequest->start_date?->format('d/m/Y') ?? '—' }}<br>s.d. {{ $leaveRequest->end_date?->format('d/m/Y') ?? '—' }}</td>
                     <td>{{ $leaveRequest->reason ?: '—' }}@if($leaveRequest->admin_notes)<span class="person-email">Catatan admin: {{ $leaveRequest->admin_notes }}</span>@endif</td>

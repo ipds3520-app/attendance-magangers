@@ -14,12 +14,11 @@
     @if ($activeInterns->isNotEmpty())
         <div class="table-wrap"><table class="data-table"><thead><tr><th>Peserta</th><th>Program</th><th>Mulai</th><th>Selesai</th><th>Status</th></tr></thead><tbody>
             @foreach ($activeInterns as $intern)
-                @php($internship = $intern->applicant?->internshipRequest)
                 <tr>
                     <td><span class="person-name">{{ $intern->name }}</span><span class="person-email">{{ $intern->email }}</span></td>
-                    <td>{{ $internship?->title ?: 'Program magang' }}</td>
-                    <td class="period">{{ $internship?->start_date?->locale('id')->translatedFormat('d F Y') ?? '—' }}</td>
-                    <td class="period">{{ $internship?->end_date?->locale('id')->translatedFormat('d F Y') ?? '—' }}</td>
+                    <td>{{ $intern->program_title ?: 'Program magang' }}</td>
+                    <td class="period">{{ $intern->program_start_date ? \Illuminate\Support\Carbon::parse($intern->program_start_date)->locale('id')->translatedFormat('d F Y') : '—' }}</td>
+                    <td class="period">{{ $intern->program_end_date ? \Illuminate\Support\Carbon::parse($intern->program_end_date)->locale('id')->translatedFormat('d F Y') : '—' }}</td>
                     <td><span class="badge">Aktif</span></td>
                 </tr>
             @endforeach
