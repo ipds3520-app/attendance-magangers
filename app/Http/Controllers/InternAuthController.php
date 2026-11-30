@@ -96,22 +96,18 @@ class InternAuthController extends Controller
             ? max(0, (int) today()->diffInDays($internshipRequest->end_date, false))
             : null;
 
-        $attendanceHistoryQuery = Attendance::where(
-            'internship_applicant_id',
-            $intern->applicant_id
-        );
-
-        $onTimeAttendance = (clone $attendanceHistoryQuery)
-            ->where('status', 'present')
-            ->count();
-        $lateAttendance = (clone $attendanceHistoryQuery)
-            ->where('status', 'late')
-            ->count();
+        $attendanceHistoryQuery = Attendance::where('internship_applicant_id', $intern->applicant_id);
+        $attendanceSummary = (clone $attendanceHistoryQuery)
+            ->selectRaw("COUNT(*) as total, SUM(CASE WHEN status = 'present' THEN 1 ELSE 0 END) as on_time, SUM(CASE WHEN status = 'late' THEN 1 ELSE 0 END) as late")
+            ->first();
+        $onTimeAttendance = (int) ($attendanceSummary->on_time ?? 0);
+        $lateAttendance = (int) ($attendanceSummary->late ?? 0);
         $latestAttendance = (clone $attendanceHistoryQuery)
             ->with('schedule')
             ->orderByDesc('check_in_at')
             ->first();
         $isCheckoutTime = now()->format('H:i') >= '15:00';
+        $permissionToday = $this->getPermissionRequestForToday($intern->applicant_id);
 
         // Kirim data ke dashboard
         return view('intern.dashboard', compact(
@@ -123,52 +119,15 @@ class InternAuthController extends Controller
             'onTimeAttendance',
             'lateAttendance',
             'latestAttendance',
-            'isCheckoutTime'
+            'isCheckoutTime',
+            'permissionToday'
         ));
     }
 
     // Menampilkan riwayat presensi peserta yang sedang login
     public function attendanceHistory()
     {
-        $intern = Auth::guard('intern')->user();
-        $attendanceQuery = Attendance::with('schedule')
-            ->where('internship_applicant_id', $intern->applicant_id);
-
-        $totalAttendance = (clone $attendanceQuery)->count();
-        $onTimeAttendance = (clone $attendanceQuery)
-            ->where('status', 'present')
-            ->count();
-        $lateAttendance = (clone $attendanceQuery)
-            ->where('status', 'late')
-            ->count();
-        $onTimeDeparture = (clone $attendanceQuery)
-            ->whereNotNull('check_out_at')
-            ->get(['check_out_at'])
-            ->filter(fn (Attendance $attendance): bool =>
-                $attendance->check_out_at->format('H:i') >= '15:00'
-            )
-            ->count();
-        $approvedLeaveRequests = AttendanceRequest::where(
-            'internship_applicant_id',
-            $intern->applicant_id
-        )
-            ->where('status', 'approved')
-            ->orderByDesc('start_date')
-            ->get();
-
-        $attendances = $attendanceQuery
-            ->orderByDesc('check_in_at')
-            ->paginate(10);
-
-        return view('intern.history', compact(
-            'intern',
-            'attendances',
-            'totalAttendance',
-            'onTimeAttendance',
-            'lateAttendance',
-            'onTimeDeparture',
-            'approvedLeaveRequests'
-        ));
+        return redirect()->to(route('intern.schedule') . '#attendance-history');
     }
 
     // Menampilkan jadwal dan presensi hari ini
@@ -196,8 +155,43 @@ class InternAuthController extends Controller
             : null;
 
         $isCheckoutTime = now()->format('H:i') >= '15:00';
+        $permissionToday = $this->getPermissionRequestForToday($intern->applicant_id);
+        $attendanceQuery = Attendance::with('schedule')
+            ->where('internship_applicant_id', $intern->applicant_id);
+        $attendanceSummary = (clone $attendanceQuery)
+            ->selectRaw("COUNT(*) as total, SUM(CASE WHEN status = 'present' THEN 1 ELSE 0 END) as on_time, SUM(CASE WHEN status = 'late' THEN 1 ELSE 0 END) as late")
+            ->first();
+        $totalAttendance = (int) ($attendanceSummary->total ?? 0);
+        $onTimeAttendance = (int) ($attendanceSummary->on_time ?? 0);
+        $lateAttendance = (int) ($attendanceSummary->late ?? 0);
+        $onTimeDeparture = (clone $attendanceQuery)
+            ->whereNotNull('check_out_at')
+            ->whereTime('check_out_at', '>=', '15:00:00')
+            ->count();
+        $approvedLeaveRequests = AttendanceRequest::where(
+            'internship_applicant_id',
+            $intern->applicant_id
+        )
+            ->where('status', 'approved')
+            ->orderByDesc('start_date')
+            ->get();
+        $attendances = $attendanceQuery
+            ->orderByDesc('check_in_at')
+            ->simplePaginate(10);
 
-        return view('intern.schedule', compact('intern', 'schedule', 'attendance', 'isCheckoutTime'));
+        return view('intern.schedule', compact(
+            'intern',
+            'schedule',
+            'attendance',
+            'isCheckoutTime',
+            'permissionToday',
+            'attendances',
+            'totalAttendance',
+            'onTimeAttendance',
+            'lateAttendance',
+            'onTimeDeparture',
+            'approvedLeaveRequests'
+        ));
     }
 
     // Menampilkan profil dan informasi program peserta
@@ -240,7 +234,7 @@ class InternAuthController extends Controller
 
         $requests = AttendanceRequest::where('internship_applicant_id', $intern->applicant_id)
             ->orderByDesc('created_at')
-            ->paginate(8);
+            ->simplePaginate(8);
         $internshipEndDate = $intern->applicant?->internshipRequest?->end_date?->toDateString();
 
         return view('intern.leave', compact('intern', 'requests', 'internshipEndDate'));
@@ -318,6 +312,10 @@ class InternAuthController extends Controller
             return redirect()
                 ->route('intern.login')
                 ->withErrors(['email' => $message]);
+        }
+
+        if ($this->getPermissionRequestForToday($intern->applicant_id)) {
+            return back()->with('error', 'Kamu memiliki pengajuan izin untuk hari ini, jadi presensi masuk dinonaktifkan.');
         }
 
         if (now()->format('H:i') >= '15:00') {
@@ -407,6 +405,10 @@ class InternAuthController extends Controller
             return redirect()
                 ->route('intern.login')
                 ->withErrors(['email' => $message]);
+        }
+
+        if ($this->getPermissionRequestForToday($intern->applicant_id)) {
+            return back()->with('error', 'Kamu memiliki pengajuan izin untuk hari ini, jadi presensi pulang dinonaktifkan.');
         }
 
         if (now()->format('H:i') < '15:00') {
@@ -563,6 +565,20 @@ class InternAuthController extends Controller
             'allowed_radius' => $template->allowed_radius,
             'is_active' => true,
         ]);
+    }
+
+    /** Cari pengajuan izin (bukan sakit) yang masih menunggu atau disetujui untuk hari ini. */
+    private function getPermissionRequestForToday(int $applicantId): ?AttendanceRequest
+    {
+        $date = today()->toDateString();
+
+        return AttendanceRequest::where('internship_applicant_id', $applicantId)
+            ->where('request_type', 'permission')
+            ->whereIn('status', ['pending', 'approved'])
+            ->whereDate('start_date', '<=', $date)
+            ->whereDate('end_date', '>=', $date)
+            ->latest('created_at')
+            ->first();
     }
 
     // Menghitung jarak antara lokasi peserta dan kantor

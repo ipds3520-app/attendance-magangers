@@ -85,7 +85,10 @@
 
                 <hr class="schedule-divider">
 
-                @if ($attendance?->check_out_at)
+                @if ($permissionToday)
+                    <div class="attendance-state"><div><strong>Presensi dinonaktifkan hari ini</strong><p>Pengajuan izinmu untuk hari ini {{ $permissionToday->status === 'approved' ? 'sudah disetujui' : 'sedang menunggu persetujuan' }}. Presensi masuk dan pulang tidak dapat dilakukan.</p></div></div>
+                    <button type="button" class="attendance-button" disabled>Hari izin</button>
+                @elseif ($attendance?->check_out_at)
                     <div class="attendance-complete"><strong>Presensi hari ini sudah lengkap</strong><p>Presensi masuk: {{ $attendance->check_in_at->format('H:i:s') }} WIB<br>Presensi pulang: {{ $attendance->check_out_at->format('H:i:s') }} WIB</p></div>
                 @elseif ($isCheckoutTime && $attendance?->check_in_at)
                     <div class="attendance-state success"><span class="state-icon">✓</span><div><strong>Presensi masuk tercatat</strong><p>Kamu masuk pukul {{ $attendance->check_in_at->format('H:i:s') }} WIB. Presensi pulang sudah tersedia.</p></div></div>
@@ -110,6 +113,7 @@
         @endif
     </section>
 </div>
+@include('intern.partials.attendance-history')
 @endsection
 
 @push('scripts')

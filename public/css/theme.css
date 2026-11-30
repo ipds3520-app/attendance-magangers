@@ -43,6 +43,13 @@ html[data-theme="dark"] .leave-panel {
     color: var(--theme-text) !important;
     box-shadow: 0 12px 34px rgba(0, 0, 0, .2) !important;
 }
+html[data-theme="dark"] .dash-attendance-state {
+    background: var(--theme-raised) !important;
+    border-color: var(--theme-border) !important;
+    color: var(--theme-text) !important;
+}
+html[data-theme="dark"] .dash-attendance-state strong { color: var(--theme-text) !important; }
+html[data-theme="dark"] .dash-attendance-state p { color: var(--theme-muted) !important; }
 html[data-theme="dark"] .leave-head,
 html[data-theme="dark"] .leave-pagination { border-color: var(--theme-border) !important; }
 html[data-theme="dark"] .leave-head h2,
@@ -218,6 +225,18 @@ html[data-theme="dark"] .profile-avatar { background: linear-gradient(145deg,#FF
 html[data-theme="dark"] .schedule-empty { color: var(--theme-text) !important; }
 html[data-theme="dark"] .schedule-empty h2,
 html[data-theme="dark"] .history-empty h3 { color: var(--theme-text) !important; }
+html[data-theme="dark"] .history-stat-label,
+html[data-theme="dark"] .history-panel-head p,
+html[data-theme="dark"] .history-day,
+html[data-theme="dark"] .history-note,
+html[data-theme="dark"] .history-pagination { color: var(--theme-muted) !important; }
+html[data-theme="dark"] .history-stat-value,
+html[data-theme="dark"] .history-panel-head h2,
+html[data-theme="dark"] .history-date,
+html[data-theme="dark"] .history-time { color: var(--theme-text) !important; }
+html[data-theme="dark"] .history-panel-head,
+html[data-theme="dark"] .history-pagination { border-color: var(--theme-border) !important; }
+html[data-theme="dark"] .history-pagination a { background: var(--theme-raised) !important; border-color: var(--theme-border) !important; color: var(--theme-text) !important; }
 html[data-theme="dark"] .login-card { border-color: var(--theme-border) !important; }
 html[data-theme="dark"] .login-panel { background: var(--theme-surface) !important; }
 html[data-theme="dark"] .brand h1 { color: var(--theme-text) !important; }
