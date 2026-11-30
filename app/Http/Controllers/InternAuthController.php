@@ -84,37 +84,61 @@ class InternAuthController extends Controller
         // Ambil jadwal presensi hari ini
         $schedule = $this->getTodaySchedule();
 
-        // Siapkan variabel attendance
-        $attendance = null;
-
-        // Ambil data presensi peserta jika jadwal tersedia
-        if ($schedule) {
-            $attendance = Attendance::where(
-                'internship_applicant_id',
-                $intern->applicant_id
-            )
-                ->where('schedule_id', $schedule->id)
-                ->first();
-        }
-
         $intern->loadMissing('applicant.internshipRequest');
         $internshipRequest = $intern->applicant?->internshipRequest;
         $daysRemaining = $internshipRequest?->end_date
             ? max(0, (int) today()->diffInDays($internshipRequest->end_date, false))
             : null;
 
-        $attendanceHistoryQuery = Attendance::where('internship_applicant_id', $intern->applicant_id);
-        $attendanceSummary = (clone $attendanceHistoryQuery)
-            ->selectRaw("COUNT(*) as total, SUM(CASE WHEN status = 'present' THEN 1 ELSE 0 END) as on_time, SUM(CASE WHEN status = 'late' THEN 1 ELSE 0 END) as late")
+        $attendanceSummary = Attendance::where('internship_applicant_id', $intern->applicant_id)
+            ->selectRaw(
+                "COUNT(*) as total,
+                COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as on_time,
+                COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as late,
+                MAX(CASE WHEN schedule_id = ? THEN id END) as current_attendance_id,
+                MAX(CASE WHEN schedule_id = ? THEN check_in_at END) as current_check_in_at,
+                MAX(CASE WHEN schedule_id = ? THEN check_out_at END) as current_check_out_at,
+                MAX(CASE WHEN schedule_id = ? THEN status END) as current_status",
+                ['present', 'late', $schedule?->id, $schedule?->id, $schedule?->id, $schedule?->id]
+            )
+            ->selectSub(
+                AttendanceRequest::query()
+                    ->where('internship_applicant_id', $intern->applicant_id)
+                    ->where('request_type', 'permission')
+                    ->whereIn('status', ['pending', 'approved'])
+                    ->where('start_date', '<=', today()->toDateString())
+                    ->where('end_date', '>=', today()->toDateString())
+                    ->latest('created_at')
+                    ->limit(1)
+                    ->select('status'),
+                'permission_today_status'
+            )
             ->first();
         $onTimeAttendance = (int) ($attendanceSummary->on_time ?? 0);
         $lateAttendance = (int) ($attendanceSummary->late ?? 0);
-        $latestAttendance = (clone $attendanceHistoryQuery)
-            ->with('schedule')
+        $attendance = $attendanceSummary->current_attendance_id
+            ? new Attendance([
+                'check_in_at' => $attendanceSummary->current_check_in_at,
+                'check_out_at' => $attendanceSummary->current_check_out_at,
+                'status' => $attendanceSummary->current_status,
+            ])
+            : null;
+        $permissionToday = $attendanceSummary->permission_today_status
+            ? new AttendanceRequest(['status' => $attendanceSummary->permission_today_status])
+            : null;
+        $latestAttendance = Attendance::query()
+            ->join('attendance_schedules as latest_schedule', 'latest_schedule.id', '=', 'attendances.schedule_id')
+            ->where('attendances.internship_applicant_id', $intern->applicant_id)
+            ->select('attendances.*', 'latest_schedule.schedule_date as latest_schedule_date')
             ->orderByDesc('check_in_at')
             ->first();
+        if ($latestAttendance) {
+            $latestSchedule = (new AttendanceSchedule())->newFromBuilder([
+                'schedule_date' => $latestAttendance->latest_schedule_date,
+            ]);
+            $latestAttendance->setRelation('schedule', $latestSchedule);
+        }
         $isCheckoutTime = now()->format('H:i') >= '15:00';
-        $permissionToday = $this->getPermissionRequestForToday($intern->applicant_id);
 
         // Kirim data ke dashboard
         return view('intern.dashboard', compact(

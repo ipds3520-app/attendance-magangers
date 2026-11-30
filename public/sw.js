@@ -1,10 +1,13 @@
-const CACHE_NAME = 'attendance-magangers-static-v1';
+const CACHE_NAME = 'attendance-magangers-static-v2';
 
 const STATIC_ASSETS = [
     '/manifest.json',
+    '/css/theme.css',
+    '/js/theme.js',
     '/icons/icon-192.png',
     '/icons/icon-512.png',
-    '/icons/icon-maskable.png'
+    '/icons/icon-maskable.png',
+    '/favicon.ico'
 ];
 
 // Install Service Worker
