@@ -195,16 +195,17 @@ html[data-theme="dark"] .filter-field label { color: var(--theme-muted) !importa
 html[data-theme="dark"] .dash-shortcut-icon { background: #34251F !important; }
 html[data-theme="dark"] .schedule-time,
 html[data-theme="dark"] .dash-time-box {
-    background: linear-gradient(145deg, #2A201B, #34251F) !important;
-    border-color: #63402D !important;
+    background: linear-gradient(145deg, #1E2A25, #202D27) !important;
+    border-color: #35473C !important;
 }
 html[data-theme="dark"] .schedule-time small,
 html[data-theme="dark"] .schedule-time span,
 html[data-theme="dark"] .dash-time-box small,
-html[data-theme="dark"] .dash-time-box span { color: #FDBA74 !important; }
+html[data-theme="dark"] .dash-time-box span { color: #A9B9AE !important; }
 html[data-theme="dark"] .schedule-time strong,
-html[data-theme="dark"] .dash-time-box strong { color: #FED7AA !important; }
-html[data-theme="dark"] .schedule-detail { background: #172337 !important; }
+html[data-theme="dark"] .dash-time-box strong { color: #E0EAE2 !important; }
+html[data-theme="dark"] .schedule-detail { background: #17251E !important; border-color: #33463A !important; color: #A9B9AE !important; }
+html[data-theme="dark"] .schedule-detail strong { color: #E0EAE2 !important; }
 html[data-theme="dark"] .schedule-note,
 html[data-theme="dark"] .profile-program,
 html[data-theme="dark"] .review-total {
@@ -271,6 +272,15 @@ html[data-theme="dark"] #installAppBtn {
 }
 html[data-theme="dark"] .metric.green .metric-value { color: #86EFAC !important; }
 html[data-theme="dark"] .metric.amber .metric-value { color: #FCD34D !important; }
+html[data-theme="dark"] .history-filters { background: var(--theme-surface) !important; border-color: var(--theme-border) !important; }
+html[data-theme="dark"] .history-filter-field label { color: var(--theme-muted) !important; }
+html[data-theme="dark"] .history-filter-field input,
+html[data-theme="dark"] .history-filter-field select { background: var(--theme-input) !important; border-color: var(--theme-border) !important; color: var(--theme-text) !important; }
+html[data-theme="dark"] .history-filter-actions button,
+html[data-theme="dark"] .history-filter-actions a { background: var(--theme-raised) !important; border-color: var(--theme-border) !important; color: #C5D2C9 !important; }
+html[data-theme="dark"] .history-status.present { background: #24352D !important; color: #B7CEBE !important; }
+html[data-theme="dark"] .history-status.late { background: #393426 !important; color: #D4C69F !important; }
+html[data-theme="dark"] .history-status.permission { background: #273442 !important; color: #BDCBD8 !important; }
 
 .theme-toggle {
     display: inline-flex;
