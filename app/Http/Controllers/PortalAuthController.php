@@ -18,6 +18,14 @@ class PortalAuthController extends Controller
         $credentials['email'] = strtolower($credentials['email']);
 
         if (Auth::guard('web')->attempt($credentials)) {
+            if (!Auth::guard('web')->user()->isAdmin()) {
+                Auth::guard('web')->logout();
+
+                throw ValidationException::withMessages([
+                    'email' => 'Akun operator tidak memiliki akses ke halaman admin.',
+                ]);
+            }
+
             $request->session()->regenerate();
 
             return redirect()->route('admin.dashboard');

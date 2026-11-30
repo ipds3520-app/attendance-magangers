@@ -20,9 +20,18 @@ Route::prefix('admin')->name('admin.')->group(function () {
     Route::get('/login', fn () => redirect()->route('intern.login'))
         ->name('login');
 
-    Route::middleware('auth:web')->group(function () {
+    Route::middleware(['auth:web', 'admin'])->group(function () {
         Route::get('/dashboard', AdminDashboardController::class)
             ->name('dashboard');
+        Route::get('/leave-requests', [AdminDashboardController::class, 'leaveRequests'])
+            ->name('leave-requests');
+        Route::get('/attendance-history/export/{format}', [AdminDashboardController::class, 'exportAttendanceHistory'])
+            ->where('format', 'csv|excel|pdf')
+            ->name('attendance-history.export');
+        Route::get('/attendance-history', [AdminDashboardController::class, 'attendanceHistory'])
+            ->name('attendance-history');
+        Route::get('/active-interns', [AdminDashboardController::class, 'activeInterns'])
+            ->name('active-interns');
         Route::patch('/attendance-requests/{attendanceRequest}', [AdminDashboardController::class, 'reviewAttendanceRequest'])
             ->name('attendance-requests.review');
         Route::patch('/attendance-corrections/{attendanceCorrection}', [AdminDashboardController::class, 'reviewAttendanceCorrection'])
@@ -48,6 +57,10 @@ Route::prefix('intern')->name('intern.')->group(function () {
 
         Route::get('/schedule', [InternAuthController::class, 'schedule'])
             ->name('schedule');
+
+        Route::get('/schedule/history/export/{format}', [InternAuthController::class, 'exportAttendanceHistory'])
+            ->where('format', 'csv|excel|pdf')
+            ->name('schedule.export');
 
         Route::get('/profile', [InternAuthController::class, 'profile'])
             ->name('profile');

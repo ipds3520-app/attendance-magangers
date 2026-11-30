@@ -29,4 +29,14 @@ class User extends Authenticatable
             'password' => 'hashed',
         ];
     }
+
+    public function isAdmin(): bool
+    {
+        $role = $this->getAttribute('role')
+            ?? $this->getAttribute('user_role')
+            ?? $this->getAttribute('user_type')
+            ?? $this->getAttribute('account_type');
+
+        return in_array(strtolower(trim((string) $role)), ['admin', 'administrator'], true);
+    }
 }

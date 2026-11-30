@@ -219,6 +219,8 @@
         .login-panel .login-button:hover{box-shadow:0 12px 25px rgba(234,88,12,.25)}
         .login-arrow{font-size:17px;line-height:1;transition:transform .2s ease}.login-button:hover .login-arrow{transform:translateX(3px)}
         .login-panel #installAppBtn{padding:12px;border-color:#FED7AA;border-radius:11px;font-size:11px}
+        .login-container,.login-showcase:before{animation:none!important}
+        .login-panel .login-button,.login-arrow{transition-duration:.01s!important}
         .login-panel .footer{margin-top:25px;color:#94A3B8;font-size:10px}
         @media(max-width:760px){body{padding:20px}.login-container{max-width:520px}.login-card{grid-template-columns:1fr;min-height:0;border-radius:25px}.login-showcase{min-height:220px;padding:23px 25px}.showcase-brand img{width:64px;height:64px}.login-panel{padding:32px 34px}}
         @media(max-width:480px){body{padding:66px 14px 18px}.login-showcase{min-height:160px;padding:18px 19px;gap:12px}.showcase-brand{gap:8px;font-size:10px}.showcase-brand img{width:48px;height:48px;border-radius:15px}.showcase-foot{padding:7px 9px;font-size:8px}.login-panel{padding:25px 20px}.login-panel .brand{margin-bottom:21px}.login-panel .brand h1{font-size:23px}.login-panel .form-group input{min-height:47px}.login-panel .footer{margin-top:19px}}
@@ -267,16 +269,24 @@
                         <input type="password" id="password" name="password" placeholder="Masukkan password" autocomplete="current-password" required>
                     </div>
 
-                    <button type="submit" class="login-button">Masuk sekarang <span class="login-arrow" aria-hidden="true">&#8594;</span></button>
+                    <button type="submit" class="login-button" data-loading-label="Memeriksa akun...">Masuk sekarang <span class="login-arrow" aria-hidden="true">&#8594;</span></button>
                 </form>
 
-                <button id="installAppBtn" type="button" hidden>&#x1F4F2; Install Attendance Magangers</button>
+                <button id="installAppBtn" type="button" hidden>Install Attendance Magangers</button>
                 <div class="footer">Attendance Magangers &copy; {{ date('Y') }}</div>
             </section>
         </main>
     </div>
     <!-- SERVICE WORKER -->
     <script>
+        document.querySelector('.login-panel form')?.addEventListener('submit', (event) => {
+            const button = event.submitter;
+            if (!button) return;
+            button.disabled = true;
+            button.setAttribute('aria-busy', 'true');
+            button.textContent = button.dataset.loadingLabel || 'Memeriksa akun...';
+        });
+
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {
                 navigator.serviceWorker.register('/sw.js')

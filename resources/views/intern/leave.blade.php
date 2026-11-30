@@ -125,7 +125,7 @@
             </div>
             @if ($requests->hasPages())
                 <nav class="leave-pagination" aria-label="Navigasi halaman pengajuan">
-                    <span>Halaman {{ $requests->currentPage() }} dari {{ $requests->lastPage() }}</span>
+                    <span>Halaman {{ $requests->currentPage() }}</span>
                     <div class="leave-pagination-actions">
                         <a class="{{ $requests->onFirstPage() ? 'disabled' : '' }}" href="{{ $requests->previousPageUrl() ?? '#' }}" rel="prev">Sebelumnya</a>
                         <a class="{{ $requests->hasMorePages() ? '' : 'disabled' }}" href="{{ $requests->nextPageUrl() ?? '#' }}" rel="next">Berikutnya</a>

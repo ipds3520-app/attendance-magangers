@@ -15,13 +15,13 @@
     .schedule-date{font-size:12px;color:#64748B;margin-top:6px}
     .schedule-card-body{padding:22px 24px}
     .schedule-times{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-    .schedule-time{padding:17px;background:linear-gradient(145deg,#FFF7ED,#FFEDD5);border:1px solid #FED7AA;border-radius:15px}
-    .schedule-time small{display:block;color:#9A3412;font-size:11px;font-weight:650;margin-bottom:8px}
-    .schedule-time strong{display:block;font-size:28px;color:#C2410C;font-weight:800;font-variant-numeric:tabular-nums}
-    .schedule-time span{display:block;color:#9A3412;font-size:10px;margin-top:3px}
-    .schedule-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
-    .schedule-detail{padding:13px;background:#F8FAFC;border:1px solid #E8EDF3;border-radius:12px;color:#64748B;font-size:11px}
-    .schedule-detail strong{display:block;color:#1E293B;font-size:13px;margin-top:5px}
+    .schedule-time{position:relative;padding:17px;background:linear-gradient(145deg,#F7F9F7,#EEF2EF);border:1px solid #E0E7E1;border-radius:15px}
+    .schedule-time small{display:block;color:#718078;font-size:11px;font-weight:700;margin-bottom:8px}
+    .schedule-time strong{display:block;font-size:28px;color:#394A40;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+    .schedule-time span{display:block;color:#849188;font-size:10px;margin-top:3px}
+    .schedule-details{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:10px}
+    .schedule-detail{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 15px;background:#F8FAF8;border:1px solid #E8ECE9;border-radius:12px;color:#718078;font-size:11px}
+    .schedule-detail strong{color:#43534A;font-size:12px;font-weight:750}
     .schedule-divider{border:0;border-top:1px solid #E8EDF3;margin:20px 0}
     .schedule-alert{padding:12px 14px;border-radius:11px;margin-bottom:13px;font-size:12px;line-height:1.6}
     .schedule-alert.success{background:#DCFCE7;color:#166534;border:1px solid #BBF7D0}
@@ -49,7 +49,7 @@
     .schedule-card:hover{box-shadow:0 16px 38px rgba(15,23,42,.08);transform:translateY(-2px)}
     .schedule-dot{animation:schedulePulse 2s ease-in-out infinite}
     .schedule-time,.schedule-detail{transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease}
-    .schedule-time:hover,.schedule-detail:hover{transform:translateY(-3px);border-color:#FDBA74;box-shadow:0 9px 20px rgba(194,65,12,.07)}
+    .schedule-time:hover,.schedule-detail:hover{transform:translateY(-2px);border-color:#C9D5CB;box-shadow:0 8px 18px rgba(48,68,54,.06)}
     .attendance-button:active{transform:scale(.985)}
     .schedule-empty{animation:pageEnter .55s .12s both}
     @media(max-width:520px){.schedule-card-head{padding:19px}.schedule-card-body{padding:18px 16px}.schedule-times{gap:8px}.schedule-time{padding:14px 12px}.schedule-time strong{font-size:24px}.schedule-details{gap:8px}}
@@ -85,7 +85,10 @@
 
                 <hr class="schedule-divider">
 
-                @if ($attendance?->check_out_at)
+                @if ($permissionToday)
+                    <div class="attendance-state"><div><strong>Presensi dinonaktifkan hari ini</strong><p>Pengajuan izinmu untuk hari ini {{ $permissionToday->status === 'approved' ? 'sudah disetujui' : 'sedang menunggu persetujuan' }}. Presensi masuk dan pulang tidak dapat dilakukan.</p></div></div>
+                    <button type="button" class="attendance-button" disabled>Hari izin</button>
+                @elseif ($attendance?->check_out_at)
                     <div class="attendance-complete"><strong>Presensi hari ini sudah lengkap</strong><p>Presensi masuk: {{ $attendance->check_in_at->format('H:i:s') }} WIB<br>Presensi pulang: {{ $attendance->check_out_at->format('H:i:s') }} WIB</p></div>
                 @elseif ($isCheckoutTime && $attendance?->check_in_at)
                     <div class="attendance-state success"><span class="state-icon">✓</span><div><strong>Presensi masuk tercatat</strong><p>Kamu masuk pukul {{ $attendance->check_in_at->format('H:i:s') }} WIB. Presensi pulang sudah tersedia.</p></div></div>
@@ -110,6 +113,7 @@
         @endif
     </section>
 </div>
+@include('intern.partials.attendance-history')
 @endsection
 
 @push('scripts')

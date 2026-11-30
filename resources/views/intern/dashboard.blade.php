@@ -25,6 +25,7 @@
     .dash-shortcuts{display:grid;gap:9px;margin-top:14px}.dash-shortcut{display:flex;align-items:center;gap:10px;padding:11px;border:1px solid #E8EDF3;background:#F8FAFC;border-radius:12px;text-decoration:none;color:#334155;transition:.2s}.dash-shortcut:hover{border-color:#FED7AA;background:#FFF7ED}.dash-shortcut-icon{width:34px;height:34px;display:grid;place-items:center;background:#FFF7ED;border-radius:10px;font-size:16px;flex-shrink:0}.dash-shortcut strong{display:block;font-size:11px}.dash-shortcut small{display:block;font-size:10px;color:#64748B;margin-top:3px}
     @media(max-width:760px){.dashboard-wrap{gap:15px}.dash-welcome{padding:21px 18px;border-radius:18px}.dash-welcome:after{width:130px;height:130px;right:-45px;top:-48px;border-width:22px}.dash-tag{font-size:9px;margin-bottom:10px}.dash-welcome h2{font-size:21px}.dash-welcome p{font-size:12px}.dash-stats{gap:8px}.dash-stat{padding:12px 9px;border-radius:13px}.dash-stat-icon{width:31px;height:31px;font-size:15px;border-radius:9px;margin-bottom:9px}.dash-stat-value{font-size:17px}.dash-stat-label{font-size:9px}.progress-grid{gap:8px}.progress-card{padding:12px 10px}.progress-card-value{font-size:19px}.latest-card{padding:14px;align-items:flex-start}.dash-columns{grid-template-columns:1fr;gap:13px}.dash-panel{padding:17px 14px;border-radius:16px}.dash-times{gap:8px}.dash-time-box{padding:13px 10px}.dash-time-box strong{font-size:21px}.dash-details{gap:7px}}
     @media(max-width:360px){.dash-stat{padding:10px 7px}.dash-stat-value{font-size:15px}.dash-stat-label{font-size:8px}.dash-panel{padding:15px 11px}.dash-details{grid-template-columns:1fr}}
+    @media(max-width:520px){.progress-grid{grid-template-columns:1fr}.progress-card{padding:14px}.dash-shortcut-grid{grid-template-columns:1fr}.latest-card{flex-wrap:wrap}.latest-link{margin-left:auto}}
     .dash-welcome{animation:pageEnter .65s .08s cubic-bezier(.2,.75,.25,1) both}
     .dash-stat,.progress-card,.latest-card,.dash-panel{animation:pageEnter .55s both;transition:transform .24s ease,box-shadow .24s ease,border-color .24s ease}
     .dash-stat:nth-child(1){animation-delay:.12s}.dash-stat:nth-child(2){animation-delay:.19s}.dash-stat:nth-child(3){animation-delay:.26s}
@@ -36,17 +37,17 @@
 <div class="dashboard-wrap">
     <section class="dash-welcome">
         <div class="dash-welcome-inner">
-            <span class="dash-tag">&#x2726; ATTENDANCE MAGANGERS</span>
-            <h2>Halo, {{ $intern->name }}! &#x1F44B;</h2>
+            <span class="dash-tag">ATTENDANCE MAGANGERS</span>
+            <h2>Halo, {{ $intern->name }}!</h2>
             <p>Selamat datang di sistem presensi magang. Pantau jadwal dan kehadiranmu dengan mudah melalui dashboard ini.</p>
         </div>
     </section>
 
 
     <section class="dash-stats" aria-label="Ringkasan presensi hari ini">
-        <div class="dash-stat"><div class="dash-stat-icon orange">&#x1F4C5;</div><h3 class="dash-stat-value">{{ $attendance?->status === 'late' ? 'Terlambat' : ($attendance ? 'Datang tepat waktu' : ($schedule ? 'Belum Presensi' : '-')) }}</h3><p class="dash-stat-label">Status Hari Ini</p></div>
-        <div class="dash-stat"><div class="dash-stat-icon green">&#x2600;</div><h3 class="dash-stat-value">{{ $attendance?->check_in_at ? $attendance->check_in_at->format('H:i') : '--:--' }}</h3><p class="dash-stat-label">Presensi Masuk</p></div>
-        <div class="dash-stat"><div class="dash-stat-icon yellow">&#x1F319;</div><h3 class="dash-stat-value">{{ $attendance?->check_out_at ? $attendance->check_out_at->format('H:i') : '--:--' }}</h3><p class="dash-stat-label">Presensi Pulang</p></div>
+        <div class="dash-stat"><h3 class="dash-stat-value">{{ $attendance?->status === 'late' ? 'Terlambat' : ($attendance ? 'Datang tepat waktu' : ($schedule ? 'Belum Presensi' : '-')) }}</h3><p class="dash-stat-label">Status Hari Ini</p></div>
+        <div class="dash-stat"><h3 class="dash-stat-value">{{ $attendance?->check_in_at ? $attendance->check_in_at->format('H:i') : '--:--' }}</h3><p class="dash-stat-label">Presensi Masuk</p></div>
+        <div class="dash-stat"><h3 class="dash-stat-value">{{ $attendance?->check_out_at ? $attendance->check_out_at->format('H:i') : '--:--' }}</h3><p class="dash-stat-label">Presensi Pulang</p></div>
     </section>
 
     <section class="progress-section" aria-labelledby="progress-title">
@@ -96,7 +97,7 @@
             @if ($latestAttendance)
                 <span class="latest-status {{ $latestStatus === 'late' ? 'late' : '' }}">{{ $latestStatus === 'late' ? 'Terlambat' : 'Datang tepat waktu' }}</span>
             @endif
-            <a class="latest-link" href="{{ route('intern.attendance.history') }}">Lihat riwayat</a>
+            <a class="latest-link" href="{{ route('intern.schedule') }}#attendance-history">Lihat riwayat</a>
         </div>
     </section>
 
@@ -105,23 +106,26 @@
         <div class="dash-panel-head"><h3 id="quick-attendance-title">Presensi hari ini</h3><p>Tekan tombol untuk mencatat presensi dengan lokasi GPS.</p></div>
         @if (session('success'))<div class="dash-alert success">{{ session('success') }}</div>@endif
         @if (session('error'))<div class="dash-alert error">{{ session('error') }}</div>@endif
-        @if ($schedule && $attendance?->check_out_at)
+        @if ($permissionToday)
+            <div class="dash-attendance-state"><div><strong>Presensi dinonaktifkan hari ini</strong><p>Pengajuan izinmu untuk hari ini {{ $permissionToday->status === 'approved' ? 'sudah disetujui' : 'sedang menunggu persetujuan' }}.</p></div></div>
+            <button class="dash-check-btn" type="button" disabled><strong>Hari izin</strong><small>Presensi masuk dan pulang dinonaktifkan</small></button>
+        @elseif ($schedule && $attendance?->check_out_at)
             <div class="dash-completed"><strong>Presensi hari ini sudah lengkap</strong><p>Masuk {{ $attendance->check_in_at?->format('H:i') ?? '—' }} WIB &middot; Pulang {{ $attendance->check_out_at->format('H:i') }} WIB</p></div>
         @elseif ($schedule && $isCheckoutTime && $attendance?->check_in_at)
             <form id="dashboardAttendanceForm" action="{{ route('intern.attendance.checkout') }}" method="POST">@csrf<input type="hidden" name="latitude"><input type="hidden" name="longitude"><input type="hidden" name="accuracy"><button class="dash-check-btn dash-checkout-btn" type="button" onclick="getAttendanceLocation()"><span class="dash-check-icon">&#x2191;</span><strong>Presensi pulang</strong><small>Presensi masuk tercatat {{ $attendance->check_in_at->format('H:i') }} WIB</small></button></form>
         @elseif ($schedule && $isCheckoutTime)
-            <button class="dash-check-btn" type="button" disabled><span class="dash-check-icon">&#x23F0;</span><strong>Presensi masuk ditutup</strong><small>Presensi pulang tersedia setelah presensi masuk</small></button>
+            <button class="dash-check-btn" type="button" disabled><strong>Presensi masuk ditutup</strong><small>Presensi pulang tersedia setelah presensi masuk</small></button>
         @elseif ($schedule && $attendance?->check_in_at)
             <button class="dash-check-btn" type="button" disabled><span class="dash-check-icon">&#x2713;</span><strong>Presensi masuk tercatat</strong><small>{{ $attendance->check_in_at->format('H:i') }} WIB &middot; tombol pulang aktif pukul 15.00</small></button>
         @elseif ($schedule)
             <form id="dashboardAttendanceForm" action="{{ route('intern.attendance.checkin') }}" method="POST">@csrf<input type="hidden" name="latitude"><input type="hidden" name="longitude"><input type="hidden" name="accuracy"><button class="dash-check-btn" type="button" onclick="getAttendanceLocation()"><span class="dash-check-icon">&#x2713;</span><strong>Presensi masuk</strong><small>Pastikan GPS aktif dan berada di lokasi magang</small></button></form>
         @else
-            <div class="dash-no-schedule"><div class="dash-no-schedule-icon">&#x1F4C5;</div><strong>Jadwal presensi belum tersedia</strong><p>Silakan hubungi admin jika jadwal hari ini belum muncul.</p></div>
+            <div class="dash-no-schedule"><strong>Jadwal presensi belum tersedia</strong><p>Silakan hubungi admin jika jadwal hari ini belum muncul.</p></div>
         @endif
         <p id="dashboardGpsMessage" class="dash-gps-message" aria-live="polite"></p>
         <div class="dash-shortcut-grid">
-            <a class="dash-shortcut" href="{{ route('intern.schedule') }}"><span class="dash-shortcut-icon">&#x1F4C5;</span><span><strong>Lihat Jadwal Presensi</strong><small>Jam dan ketentuan hari ini</small></span></a>
-            <a class="dash-shortcut" href="{{ route('intern.leave') }}"><span class="dash-shortcut-icon">&#x1F4CB;</span><span><strong>Pengajuan Izin</strong><small>Ajukan izin atau sakit</small></span></a>
+            <a class="dash-shortcut" href="{{ route('intern.schedule') }}"><span><strong>Lihat Jadwal Presensi</strong><small>Jam dan ketentuan hari ini</small></span></a>
+            <a class="dash-shortcut" href="{{ route('intern.leave') }}"><span><strong>Pengajuan Izin</strong><small>Ajukan izin atau sakit</small></span></a>
         </div>
     </section>
 </div>

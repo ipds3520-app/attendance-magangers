@@ -136,7 +136,7 @@
             width: min(100%, 560px);
             margin: 0 auto;
             display: grid;
-            grid-template-columns: repeat(4, minmax(0, 1fr));
+            grid-template-columns: repeat(3, minmax(0, 1fr));
             align-items: center;
             gap: 5px;
         }
@@ -158,6 +158,8 @@
         .nav-item:hover { background: #F8FAFC; color: #64748B; transform: translateY(-2px); }
         .nav-item.active { color: var(--orange-dark); background: var(--orange-soft); }
         .nav-item.active svg { stroke-width: 2.2; }
+        .nav-item.nav-home.active { background: transparent; color: var(--orange-dark); }
+        .nav-item.nav-home.active svg { width: 25px; height: 25px; }
         .app-footer { text-align: center; color: #94A3B8; font-size: 11px; padding: 24px 0 0; }
 
         @media (min-width: 768px) {
@@ -180,6 +182,8 @@
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
         }
+        /* Render destination pages immediately after each navigation. */
+        *, *::before, *::after { animation: none !important; transition-duration: .01s !important; }
     </style>
 
     @stack('styles')
@@ -203,7 +207,7 @@
                 @endauth
                 <form action="{{ route('intern.logout') }}" method="POST" class="logout-form">
                     @csrf
-                    <button type="submit" class="logout-btn">Keluar ↗</button>
+                    <button type="submit" class="logout-btn" data-loading-label="Keluar...">Keluar ↗</button>
                 </form>
             </div>
         </div>
@@ -236,17 +240,13 @@
     <!-- BOTTOM NAVIGATION -->
     <div class="bottom-nav-wrap">
         <nav class="bottom-nav" aria-label="Navigasi utama">
-            <a href="/intern/dashboard" class="nav-item @yield('nav_active') @if(request()->is('intern/dashboard')) active @endif" aria-label="Beranda">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7"/><path d="M5 9.5V20h14V9.5M9 20v-6h6v6"/></svg>
-                <span>Beranda</span>
-            </a>
             <a href="{{ route('intern.schedule') }}" class="nav-item @if(request()->routeIs('intern.schedule')) active @endif" aria-label="Jadwal">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4M17 3v4M3 10h18M8 14h2M14 14h2M8 17h2"/></svg>
                 <span>Jadwal</span>
             </a>
-            <a href="{{ route('intern.attendance.history') }}" class="nav-item @if(request()->routeIs('intern.attendance.history')) active @endif" aria-label="Riwayat">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 10h16M4 15h10M4 20h10"/><circle cx="18" cy="17" r="3"/><path d="M18 15.5v1.7l1 0.6"/></svg>
-                <span>Riwayat</span>
+            <a href="{{ route('intern.dashboard') }}" class="nav-item nav-home @if(request()->is('intern/dashboard')) active @endif" aria-label="Beranda">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7"/><path d="M5 9.5V20h14V9.5M9 20v-6h6v6"/></svg>
+                <span>Beranda</span>
             </a>
             <a href="{{ route('intern.profile') }}" class="nav-item @if(request()->routeIs('intern.profile')) active @endif" aria-label="Profil">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.3 3.1-5 7-5s6.2 1.7 7 5"/></svg>
@@ -258,5 +258,16 @@
 
 
 @stack('scripts')
+<script>
+document.querySelectorAll('form').forEach((form) => {
+    form.addEventListener('submit', (event) => {
+        const button = event.submitter ?? form.querySelector('button[type="submit"]');
+        if (!button) return;
+        button.disabled = true;
+        button.setAttribute('aria-busy', 'true');
+        if (button.dataset.loadingLabel) button.textContent = button.dataset.loadingLabel;
+    });
+});
+</script>
 </body>
 </html>
