@@ -17,6 +17,12 @@ class PortalAuthController extends Controller
 
         $credentials['email'] = strtolower($credentials['email']);
 
+        if (Auth::guard('intern')->attempt($credentials)) {
+            $request->session()->regenerate();
+
+            return redirect()->route('intern.dashboard');
+        }
+
         if (Auth::guard('web')->attempt($credentials)) {
             if (!Auth::guard('web')->user()->isAdmin()) {
                 Auth::guard('web')->logout();
@@ -31,11 +37,7 @@ class PortalAuthController extends Controller
             return redirect()->route('admin.dashboard');
         }
 
-        if (Auth::guard('intern')->attempt($credentials)) {
-            $request->session()->regenerate();
 
-            return redirect()->route('intern.dashboard');
-        }
 
         throw ValidationException::withMessages([
             'email' => 'Email atau password yang kamu masukkan salah.',
